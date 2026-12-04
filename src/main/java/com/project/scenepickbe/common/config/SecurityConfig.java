@@ -5,6 +5,7 @@ import com.project.scenepickbe.common.jwt.JwtAuthenticationFilter;
 import com.project.scenepickbe.common.jwt.JwtTokenProvider;
 import com.project.scenepickbe.common.security.oauth.CustomerOauth2UserService;
 import com.project.scenepickbe.common.security.oauth.OAuth2SuccessHandler;
+import com.project.scenepickbe.common.security.oauth.OAuthLinkAuthorizationRequestRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,6 +29,11 @@ public class SecurityConfig {
 
 	private final CustomerOauth2UserService customerOauth2UserService;
 	private final OAuth2SuccessHandler oAuth2SuccessHandler;
+
+	@Bean
+	public OAuthLinkAuthorizationRequestRepository oauthAuthorizationRequests() {
+		return new OAuthLinkAuthorizationRequestRepository();
+	}
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(
@@ -80,10 +86,12 @@ public class SecurityConfig {
 
 			// CustomerOauth2UserService 등록
 			.oauth2Login(oauth2 -> oauth2
+				.authorizationEndpoint(endpoint -> endpoint.authorizationRequestRepository(oauthAuthorizationRequests()))
 				.userInfoEndpoint(userInfo -> userInfo
 					.userService(customerOauth2UserService)
 				)
 				.successHandler(oAuth2SuccessHandler)
+				.failureHandler(oAuth2SuccessHandler)
 			)
 			// JWT 쿠키 필터 추가
 			.addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, jwtAuthenticationEntryPoint, publicReadEndpoints),
