@@ -278,9 +278,9 @@ class MyPageIntegrationTest {
 			return new JwtTokenProvider(java.util.Base64.getEncoder().encodeToString(
 				"mypage-test-only-signing-key-not-production".getBytes(java.nio.charset.StandardCharsets.UTF_8)), 5, 1);
 		}
-		@Bean CustomerOauth2UserService oauth2UserService() { return new CustomerOauth2UserService(mock(UserDao.class)); }
+		@Bean CustomerOauth2UserService oauth2UserService() { return new CustomerOauth2UserService(); }
 		@Bean OAuth2SuccessHandler oauth2SuccessHandler(JwtTokenProvider provider, CookieProvider cookies) {
-			return new OAuth2SuccessHandler(provider, cookies);
+			return new OAuth2SuccessHandler(mock(com.project.scenepickbe.common.security.oauth.OAuthAccountService.class), cookies);
 		}
 		@Bean
 		ClientRegistrationRepository clientRegistrationRepository() {

@@ -325,12 +325,12 @@ class HomeControllerTest {
 
 		@Bean
 		CustomerOauth2UserService oauth2UserService() {
-			return new CustomerOauth2UserService(mock(UserDao.class));
+			return new CustomerOauth2UserService();
 		}
 
 		@Bean
 		OAuth2SuccessHandler oauth2SuccessHandler(JwtTokenProvider provider, CookieProvider cookies) {
-			return new OAuth2SuccessHandler(provider, cookies);
+			return new OAuth2SuccessHandler(mock(com.project.scenepickbe.common.security.oauth.OAuthAccountService.class), cookies);
 		}
 
 		@Bean
