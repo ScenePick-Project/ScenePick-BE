@@ -286,6 +286,7 @@ class PasswordChangeIntegrationTest {
 	@EnableTransactionManagement
 	@MapperScan("com.project.scenepickbe.user.dao")
 	@Import({UserController.class, UserCommandService.class, UserQueryService.class, SecurityConfig.class,
+		com.project.scenepickbe.common.security.oauth.OAuthAccountService.class,
 		ExceptionAdvice.class, JwtAuthenticationEntryPoint.class, CookieProvider.class})
 	static class TestConfig {
 
@@ -307,6 +308,7 @@ class PasswordChangeIntegrationTest {
 			factory.setTypeAliasesPackage("com.project.scenepickbe.user.vo");
 			var resources = new PathMatchingResourcePatternResolver();
 			factory.setMapperLocations(resources.getResource("classpath:mybatis/mapper/UserMapper.xml"),
+				resources.getResource("classpath:mybatis/mapper/OAuthConnectionMapper.xml"),
 				resources.getResource("classpath:mybatis/mapper/RefreshTokenMapper.xml"));
 			var configuration = new org.apache.ibatis.session.Configuration();
 			configuration.setMapUnderscoreToCamelCase(true);
@@ -337,12 +339,12 @@ class PasswordChangeIntegrationTest {
 
 		@Bean
 		CustomerOauth2UserService oauth2UserService(UserDao dao) {
-			return new CustomerOauth2UserService(dao);
+			return new CustomerOauth2UserService();
 		}
 
 		@Bean
-		OAuth2SuccessHandler oauth2SuccessHandler(JwtTokenProvider tokens, CookieProvider cookies) {
-			return new OAuth2SuccessHandler(tokens, cookies);
+		OAuth2SuccessHandler oauth2SuccessHandler(com.project.scenepickbe.common.security.oauth.OAuthAccountService contextOAuthAccounts, CookieProvider cookies) {
+			return new OAuth2SuccessHandler(contextOAuthAccounts, cookies);
 		}
 
 		@Bean

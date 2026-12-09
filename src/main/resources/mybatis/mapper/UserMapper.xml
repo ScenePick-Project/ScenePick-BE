@@ -4,7 +4,7 @@
 <mapper namespace="com.project.scenepickbe.user.dao.UserDao">
     <!-- 잠금 조회는 캐시를 비워 실제 잠금과 최신 토큰 상태 재검증을 보장한다. -->
     <select id="selectUserById" resultType="UserVo" flushCache="true">
-        SELECT USER_ID, PASSWORD, PROVIDER
+        SELECT USER_ID, PASSWORD, PROVIDER, ROLE, BAN_YN, DEL_YN
         FROM USERS
         WHERE USER_ID = #{userId}
         AND DEL_YN = 'N'

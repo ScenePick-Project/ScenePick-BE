@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.project.scenepickbe.user.dao.OAuthConnectionDao">
+    <select id="selectProviders" resultType="string">
+        SELECT PROVIDER FROM USER_OAUTH_CONNECTION WHERE USER_ID = #{userId}
+    </select>
+    <select id="selectUser" resultType="UserVo">
+        SELECT U.USER_ID, U.ROLE, U.DEL_YN, U.BAN_YN
+        FROM USER_OAUTH_CONNECTION C JOIN USERS U ON U.USER_ID = C.USER_ID
+        WHERE C.PROVIDER = #{provider} AND C.PROVIDER_ID = #{providerId}
+    </select>
+    <insert id="insert">
+        INSERT INTO USER_OAUTH_CONNECTION (USER_ID, PROVIDER, PROVIDER_ID)
+        VALUES (#{userId}, #{provider}, #{providerId})
+    </insert>
+</mapper>

@@ -1,61 +1,90 @@
 package com.project.scenepickbe.common.security.oauth;
 
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.stereotype.Component;
+
 import com.project.scenepickbe.common.jwt.CookieProvider;
-import com.project.scenepickbe.common.jwt.JwtTokenProvider;
-import com.project.scenepickbe.common.jwt.dto.JwtToken;
-import jakarta.servlet.ServletException;
+
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.core.user.OAuth2User;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
-import org.springframework.stereotype.Component;
-
-import java.io.IOException;
-import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
-public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
+public class OAuth2SuccessHandler implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
 
-	private final JwtTokenProvider jwtTokenProvider;
-	private final CookieProvider cookieProvider;
+	private final OAuthAccountService accounts;
+	private final CookieProvider cookies;
+	@Value("${app.frontend-url:http://localhost:5173}")
+	private String frontendUrl;
 
 	@Override
-	public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException, ServletException {
-
-		// OAuth2User로부터 인증된 정보를 갖고 옴
-		OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
-
-		// 고유값 추출
-		Object idObj;
-		if (oAuth2User.getAttributes().containsKey("response")) {
-			// 네이버
-			Map<String, Object> naverResponse = (Map<String, Object>) oAuth2User.getAttribute("response");
-			idObj = naverResponse.get("id");
-		} else if (oAuth2User.getAttributes().containsKey("sub")) {
-			idObj = oAuth2User.getAttribute("sub"); // 구글
-		} else {
-			idObj = oAuth2User.getAttribute("id"); // 카카오는 id가 Long 타입이므로 String으로 변환
+	public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
+		Authentication authentication) throws IOException {
+		OAuth2AuthenticationToken oauth = (OAuth2AuthenticationToken)authentication;
+		String provider = oauth.getAuthorizedClientRegistrationId();
+		try {
+			OAuthIdentity identity = OAuthIdentity.from(provider, oauth.getPrincipal().getAttributes());
+			String userId = (String)request.getAttribute(OAuthLinkAuthorizationRequestRepository.LINK_USER);
+			if (userId != null) {
+				Object deadline = request.getAttribute(OAuthLinkAuthorizationRequestRepository.LINK_DEADLINE);
+				if (!(deadline instanceof Long expires) || expires < Instant.now().getEpochSecond()) {
+					throw new OAuth2AuthenticationException("link_expired");
+				}
+				accounts.link(userId, accessToken(request), identity);
+				response.sendRedirect(frontendUrl + "/settings/account?oauth=linked");
+				return;
+			}
+			var token = accounts.login(identity);
+			response.addHeader(HttpHeaders.SET_COOKIE, cookies.createAccessCookie(token.getAccessToken()).toString());
+			response.addHeader(HttpHeaders.SET_COOKIE, cookies.createRefreshCookie(token.getRefreshToken()).toString());
+			response.sendRedirect(frontendUrl + "/oauth/callback");
+		} catch (OAuth2AuthenticationException exception) {
+			failure(request, response, exception.getError().getErrorCode());
+		} catch (RuntimeException exception) {
+			failure(request, response, "oauth_failed");
 		}
-		String userId = String.valueOf(idObj);
+	}
 
-		// JwtTokenProvider로 우리 서비스 전용 토큰 발급
-		JwtToken jwtToken = jwtTokenProvider.generateToken(userId, authentication.getAuthorities());
+	@Override
+	public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
+		AuthenticationException exception) throws IOException {
+		failure(request, response, "oauth_failed");
+	}
 
-		ResponseCookie accessCookie = cookieProvider.createAccessCookie(jwtToken.getAccessToken());
-		ResponseCookie refreshCookie = cookieProvider.createRefreshCookie(jwtToken.getRefreshToken());
+	private void failure(HttpServletRequest request, HttpServletResponse response, String reason) throws IOException {
+		String target = request.getAttribute(OAuthLinkAuthorizationRequestRepository.LINK_USER) == null
+			? "/login?oauth=failed" : "/settings/account?oauth=failed";
+		// 외부 오류 메시지를 URL로 노출하지 않는다.
+		String safeReason = Set.of("account_in_use", "provider_already_connected", "email_in_use",
+			"account_unavailable", "session_changed", "link_expired").contains(reason) ? reason : "oauth_failed";
+		response.sendRedirect(frontendUrl + target + "&reason=" + safeReason);
+	}
 
-		response.addHeader(HttpHeaders.SET_COOKIE, accessCookie.toString());
-		response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.toString());
-
-		// 리다이렉트 URL에서 토큰 파라미터 제거 (깨끗한 URL로 이동)
-		String targetUrl = "http://localhost:5173/oauth/callback";
-
-		// 이동
-		getRedirectStrategy().sendRedirect(request, response, targetUrl);
+	private static String accessToken(HttpServletRequest request) {
+		String authorization = request.getHeader("Authorization");
+		if (authorization != null && authorization.startsWith("Bearer ")) {
+			return authorization.substring(7);
+		}
+		if (request.getCookies() != null) {
+			for (Cookie cookie : request.getCookies()) {
+				if (CookieProvider.ACCESS_COOKIE.equals(cookie.getName())) {
+					return cookie.getValue();
+				}
+			}
+		}
+		return null;
 	}
 }
