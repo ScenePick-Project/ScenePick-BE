@@ -288,7 +288,7 @@ class ReviewReportIntegrationTest {
 
 		@Bean
 		OAuth2SuccessHandler oauth2SuccessHandler(JwtTokenProvider tokens, CookieProvider cookies) {
-			return new OAuth2SuccessHandler(tokens, cookies);
+			return mock(OAuth2SuccessHandler.class);
 		}
 
 		@Bean
