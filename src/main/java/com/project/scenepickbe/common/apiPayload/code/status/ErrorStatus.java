@@ -53,7 +53,9 @@ public enum ErrorStatus implements BaseErrorCode {
 	MOMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "MOMENT4001", "모먼트가 존재하지 않습니다."),
 
 	// Review
-	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW4001", "리뷰가 존재하지 않습니다.");
+	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW4001", "리뷰가 존재하지 않습니다."),
+	REVIEW_REPORT_SELF(HttpStatus.FORBIDDEN, "REVIEW4031", "본인의 리뷰는 신고할 수 없습니다."),
+	REVIEW_REPORT_DUPLICATE(HttpStatus.CONFLICT, "REVIEW4091", "이미 신고한 리뷰입니다.");
 
 	private final HttpStatus httpStatus;
 	private final String code;
