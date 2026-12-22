@@ -175,8 +175,8 @@ class WithdrawalIntegrationTest {
 		db.update("INSERT INTO REVIEW_REPORT(REVIEW_ID,REPORTER_ID,REPORTED_USER_ID,REVIEW_BODY,REASON) VALUES(2,'withdraw_test','keep_test','other snapshot','SPOILER')");
 		command.withdraw("withdraw_test", new UserRequest.Withdrawal("회원 탈퇴", "test-password"));
 		assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW WHERE USER_ID='withdraw_test' AND DEL_YN='N'", Integer.class)).isEqualTo(1);
-		assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_REPORT WHERE REVIEW_BODY='snapshot' AND REPORTED_USER_ID IS NULL AND REVIEW_ID IS NULL AND REPORTER_ID='keep_test'", Integer.class)).isEqualTo(1);
-		assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_REPORT WHERE REVIEW_BODY='other snapshot' AND REPORTER_ID IS NULL AND REPORTED_USER_ID='keep_test' AND REVIEW_ID=2", Integer.class)).isEqualTo(1);
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_REPORT WHERE DBMS_LOB.COMPARE(REVIEW_BODY, TO_CLOB('snapshot'))=0 AND REPORTED_USER_ID IS NULL AND REVIEW_ID IS NULL AND REPORTER_ID='keep_test'", Integer.class)).isEqualTo(1);
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_REPORT WHERE DBMS_LOB.COMPARE(REVIEW_BODY, TO_CLOB('other snapshot'))=0 AND REPORTER_ID IS NULL AND REPORTED_USER_ID='keep_test' AND REVIEW_ID=2", Integer.class)).isEqualTo(1);
 		assertThat(db.queryForObject("SELECT USERNAME FROM USERS WHERE USER_ID='withdraw_test'", String.class)).isEqualTo("탈퇴한 사용자");
 		assertThatThrownBy(() -> command.signup(new UserRequest.UserSignUp("withdraw_test", "new@example.invalid", "테스트", "test-password"))).isInstanceOf(RuntimeException.class);
 	}
