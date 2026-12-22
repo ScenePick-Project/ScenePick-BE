@@ -11,12 +11,14 @@ import com.project.scenepickbe.user.service.UserQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -28,6 +30,23 @@ public class UserController {
 	private final UserCommandService userCommandService;
 	private final UserQueryService userQueryService;
 	private final CookieProvider cookieProvider;
+
+	@Operation(summary = "회원 탈퇴", description = "본인 계정만 비활성화합니다. 비밀번호가 있는 회원은 현재 비밀번호가 필요합니다. "
+		+ "리뷰·채팅과 계정 식별자는 보존되며 복구 및 동일 계정 재가입은 지원하지 않습니다.")
+	@PostMapping(value = "/withdrawal", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<ApiResponse<?>> withdraw(Authentication authentication,
+		@RequestBody @Valid UserRequest.Withdrawal request, HttpServletRequest servletRequest) {
+		userCommandService.withdraw(authentication.getName(), request);
+		var session = servletRequest.getSession(false);
+		if (session != null) {
+			session.invalidate();
+		}
+		SecurityContextHolder.clearContext();
+		return ResponseEntity.ok()
+			.header(HttpHeaders.SET_COOKIE, cookieProvider.deleteAccessCookie().toString())
+			.header(HttpHeaders.SET_COOKIE, cookieProvider.deleteRefreshCookie().toString())
+			.body(ApiResponse.onSuccess(null));
+	}
 
 	@Operation(summary = "비밀번호 변경", description = "현재 비밀번호 확인 후 변경하고 인증 쿠키 및 모든 refresh token을 폐기합니다. "
 		+ "기존 access token은 만료까지 유효합니다. 소셜 전용 회원은 변경할 수 없습니다.")

@@ -240,8 +240,8 @@ class UserCommandServiceTest {
 
 		// when & then
 		assertThatThrownBy(() -> userCommandService.refresh(refreshToken))
-			.isInstanceOf(RuntimeException.class)
-			.hasMessageContaining("유효하지 않은 Refresh Token입니다.");
+			.isInstanceOfSatisfying(GeneralException.class,
+				exception -> assertThat(exception.getCode()).isEqualTo(ErrorStatus.JWT_INVALID));
 
 		verify(refreshTokenDao, never()).revokeUserRefreshToken(anyString(), anyString());
 		verify(userDao, never()).selectUser(anyString());

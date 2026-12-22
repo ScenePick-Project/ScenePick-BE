@@ -235,6 +235,11 @@ class ReviewReportIntegrationTest {
 	@Import({ReviewReportController.class, ReviewReportService.class, SecurityConfig.class,
 		ExceptionAdvice.class, JwtAuthenticationEntryPoint.class, CookieProvider.class})
 	static class TestConfig {
+		@Bean
+		com.project.scenepickbe.user.dao.UserDao userDao(SqlSessionFactory factory) {
+			factory.getConfiguration().addMapper(com.project.scenepickbe.user.dao.UserDao.class);
+			return new org.mybatis.spring.SqlSessionTemplate(factory).getMapper(com.project.scenepickbe.user.dao.UserDao.class);
+		}
 
 		@Bean
 		DataSource dataSource() {
