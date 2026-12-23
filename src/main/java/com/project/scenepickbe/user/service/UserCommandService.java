@@ -38,6 +38,27 @@ public class UserCommandService {
 	private final PasswordEncoder passwordEncoder;
 
 	@Transactional
+	public void withdraw(String userId, UserRequest.Withdrawal request) {
+		if (!"회원 탈퇴".equals(request.confirmation())) {
+			throw new GeneralException(ErrorStatus._BAD_REQUEST);
+		}
+		UserVo user = userDao.selectUserById(userId);
+		if (user == null || "Y".equals(user.getBanYn())) {
+			throw new GeneralException(ErrorStatus._UNAUTHORIZED);
+		}
+		if (user.getPassword() != null && !user.getPassword().isBlank()
+			&& (request.currentPassword() == null
+				|| request.currentPassword().getBytes(StandardCharsets.UTF_8).length > 72
+				|| !passwordEncoder.matches(request.currentPassword(), user.getPassword()))) {
+			throw new GeneralException(ErrorStatus.USER_PASSWORD_MISMATCH);
+		}
+		if (userDao.withdraw(userId) != 1) {
+			throw new GeneralException(ErrorStatus._UNAUTHORIZED);
+		}
+		refreshTokenDao.revokeAllUserRefreshTokens(userId);
+	}
+
+	@Transactional
 	public void changePassword(String userId, UserRequest.PasswordChange request) {
 		UserVo user = userDao.selectUserById(userId);
 		if (user == null) {
@@ -141,7 +162,7 @@ public class UserCommandService {
 
 		int exists = refreshTokenDao.existsActive(payload.getUserId(), payload.getJti());
 		if (exists == 0)
-			throw new RuntimeException("유효하지 않은 Refresh Token입니다.");
+			throw new GeneralException(ErrorStatus.JWT_INVALID);
 
 		UserVo userVo = userDao.selectUser(payload.getUserId());
 		if (userVo == null) {
@@ -150,7 +171,7 @@ public class UserCommandService {
 
 		// 회원 행 잠금 대기 중 비밀번호 변경으로 폐기됐을 수 있으므로 다시 확인한다.
 		if (refreshTokenDao.existsActive(payload.getUserId(), payload.getJti()) == 0) {
-			throw new RuntimeException("유효하지 않은 Refresh Token입니다.");
+			throw new GeneralException(ErrorStatus.JWT_INVALID);
 		}
 		refreshTokenDao.revokeUserRefreshToken(payload.getUserId(), payload.getJti());
 

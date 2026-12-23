@@ -156,8 +156,9 @@ class OAuthConnectionsIntegrationTest {
 		String expiredAccess = expired.generateToken("owner75", List.of(new SimpleGrantedAuthority("ROLE_USER"))).getAccessToken();
 		mvc.perform(callback("naver", start("naver")).cookie(new Cookie("access_token", expiredAccess)))
 			.andExpect(redirectedUrl("http://localhost:5173/settings/account?oauth=failed&reason=session_changed"));
+		Flow pendingDeletion = start("naver");
 		db.update("UPDATE USERS SET DEL_YN='Y' WHERE USER_ID='owner75'");
-		mvc.perform(callback("naver", start("naver")).cookie(access))
+		mvc.perform(callback("naver", pendingDeletion).cookie(access))
 			.andExpect(redirectedUrl("http://localhost:5173/settings/account?oauth=failed&reason=account_unavailable"));
 		assertThat(accounts.providers("owner75")).isEmpty();
 	}

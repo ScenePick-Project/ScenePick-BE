@@ -397,6 +397,11 @@ class ChatIntegrationTest {
 		com.project.scenepickbe.infrastructure.s3.service.S3QueryService.class})
 	static class Config {
 		@Bean
+		UserDao userDao(SqlSessionFactory factory) {
+			factory.getConfiguration().addMapper(UserDao.class);
+			return new org.mybatis.spring.SqlSessionTemplate(factory).getMapper(UserDao.class);
+		}
+		@Bean
 		DataSource dataSource() {
 			return new DriverManagerDataSource(ORACLE.getJdbcUrl(), ORACLE.getUsername(), ORACLE.getPassword());
 		}

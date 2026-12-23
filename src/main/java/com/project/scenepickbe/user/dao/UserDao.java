@@ -3,9 +3,15 @@ package com.project.scenepickbe.user.dao;
 import com.project.scenepickbe.user.vo.UserVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface UserDao {
+
+	@Select("SELECT COUNT(*) FROM USERS WHERE USER_ID = #{userId} AND DEL_YN = 'N' AND BAN_YN = 'N'")
+	boolean isActive(@Param("userId") String userId);
+
+	int withdraw(@Param("userId") String userId);
 
 	UserVo selectUserById(@Param("userId") String userId);
 

@@ -5,8 +5,19 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 
 public class UserRequest {
+
+	public record Withdrawal(
+		@NotBlank @Pattern(regexp = "회원 탈퇴") String confirmation,
+		@Size(max = 200) String currentPassword
+	) {
+		@Override
+		public String toString() {
+			return "Withdrawal[REDACTED]";
+		}
+	}
 
 	@Schema(name = "PasswordChangeRequest", description = "비밀번호 변경")
 	public record PasswordChange(

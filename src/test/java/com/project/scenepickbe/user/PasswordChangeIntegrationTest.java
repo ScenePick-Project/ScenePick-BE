@@ -204,7 +204,7 @@ class PasswordChangeIntegrationTest {
 		db.update("UPDATE USERS SET DEL_YN='Y' WHERE USER_ID='owner'");
 		for (String id : List.of("owner", "missing")) {
 			mvc.perform(change("old-password", "new-password").cookie(access(id)))
-				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("USER4001"));
+				.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("JWT4012"));
 		}
 	}
 

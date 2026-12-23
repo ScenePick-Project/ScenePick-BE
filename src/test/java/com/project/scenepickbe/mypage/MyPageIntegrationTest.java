@@ -113,7 +113,7 @@ class MyPageIntegrationTest {
 			mvc.perform(get("/api/v1/me/"+route).cookie(new Cookie("access_token","invalid"))).andExpect(status().isUnauthorized());
 		}
 		db.update("UPDATE USERS SET DEL_YN='Y' WHERE USER_ID=?",other);
-		mvc.perform(as(get("/api/v1/me/profile"),other)).andExpect(status().isForbidden());
+		mvc.perform(as(get("/api/v1/me/profile"),other)).andExpect(status().isUnauthorized());
 	}
 	@Test void profilePatchPreservesOmittedValuesAndAllowsExplicitClears() throws Exception {
 		mvc.perform(as(patch("/api/v1/me/profile").contentType(MediaType.APPLICATION_JSON).content("{\"nickname\":\"닉네임\",\"bio\":\"소개\"}"),owner)).andExpect(status().isOk());
@@ -237,6 +237,11 @@ class MyPageIntegrationTest {
 	@MapperScan({"com.project.scenepickbe.mypage", "com.project.scenepickbe.review.dao", "com.project.scenepickbe.notification"})
 	@Import({ExceptionAdvice.class, SecurityConfig.class, JwtAuthenticationEntryPoint.class, CookieProvider.class})
 	static class TestConfig implements WebMvcConfigurer {
+		@Bean
+		UserDao userDao(SqlSessionFactory factory) {
+			factory.getConfiguration().addMapper(UserDao.class);
+			return new org.mybatis.spring.SqlSessionTemplate(factory).getMapper(UserDao.class);
+		}
 		@Bean
 		DataSource dataSource() {
 			return new DriverManagerDataSource(ORACLE.getJdbcUrl(), ORACLE.getUsername(), ORACLE.getPassword());

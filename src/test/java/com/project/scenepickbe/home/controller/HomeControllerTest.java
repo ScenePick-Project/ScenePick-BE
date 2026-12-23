@@ -278,6 +278,13 @@ class HomeControllerTest {
 	static class TestConfig {
 
 		@Bean
+		UserDao userDao() {
+			UserDao dao = mock(UserDao.class);
+			when(dao.isActive(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+			return dao;
+		}
+
+		@Bean
 		ContentDao contentDao() {
 			return mock(ContentDao.class);
 		}

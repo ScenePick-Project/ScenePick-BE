@@ -1,6 +1,8 @@
 package com.project.scenepickbe.common.jwt;
 
 import com.project.scenepickbe.common.apiPayload.code.exception.GeneralException;
+import com.project.scenepickbe.common.apiPayload.code.status.ErrorStatus;
+import com.project.scenepickbe.user.dao.UserDao;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -23,8 +25,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	private final JwtTokenProvider jwtTokenProvider;
 	private final JwtAuthenticationEntryPoint entryPoint;
 	private final RequestMatcher publicReadEndpoints;
+	private final UserDao users;
 
 	public static final String ACCESS_TOKEN_COOKIE = "access_token";
+
+	@Override
+	protected boolean shouldNotFilter(HttpServletRequest request) {
+		String path = request.getRequestURI().substring(request.getContextPath().length());
+		// 인증 갱신/종료 경로는 남아 있는 access cookie와 무관하게 자체 자격 증명을 검사한다.
+		return "POST".equals(request.getMethod()) && java.util.Set.of(
+			"/api/v1/user/login", "/api/v1/user/signup", "/api/v1/user/refresh", "/api/v1/user/logout").contains(path);
+	}
 
 	@Override
 	protected void doFilterInternal(
@@ -45,6 +56,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		if (StringUtils.hasText(accessToken)) {
 			try {
 				Authentication authentication = jwtTokenProvider.getAuthentication(accessToken);
+				if (!users.isActive(authentication.getName())) {
+					throw new GeneralException(ErrorStatus.JWT_INVALID);
+				}
 				SecurityContextHolder.getContext().setAuthentication(authentication);
 			} catch (GeneralException e) {
 				SecurityContextHolder.clearContext();
