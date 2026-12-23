@@ -1,6 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.project.scenepickbe.notification.NotificationDao">
+    <select id="settings" resultType="com.project.scenepickbe.notification.NotificationSettings">
+        SELECT NVL(S.REVIEW_LIKE_ENABLED, 1) REVIEW_LIKE_ENABLED,
+            NVL(S.REVIEW_BOOKMARK_ENABLED, 1) REVIEW_BOOKMARK_ENABLED
+        FROM USERS U LEFT JOIN USER_NOTIFICATION_SETTING S ON S.USER_ID = U.USER_ID
+        WHERE U.USER_ID = #{userId} AND U.DEL_YN = 'N' AND U.BAN_YN = 'N'
+    </select>
+    <select id="lockOwner" resultType="string" flushCache="true">
+        SELECT USER_ID FROM USERS WHERE USER_ID = #{userId} AND DEL_YN = 'N' AND BAN_YN = 'N'
+        FOR UPDATE
+    </select>
+    <update id="saveSettings">
+        MERGE INTO USER_NOTIFICATION_SETTING S
+        USING (SELECT #{userId} USER_ID FROM DUAL) V ON (S.USER_ID = V.USER_ID)
+        WHEN MATCHED THEN UPDATE SET S.REVIEW_LIKE_ENABLED = #{settings.reviewLikeEnabled},
+            S.REVIEW_BOOKMARK_ENABLED = #{settings.reviewBookmarkEnabled}, S.UPDATED_AT = SYSTIMESTAMP
+        WHEN NOT MATCHED THEN INSERT (USER_ID, REVIEW_LIKE_ENABLED, REVIEW_BOOKMARK_ENABLED)
+            VALUES (V.USER_ID, #{settings.reviewLikeEnabled}, #{settings.reviewBookmarkEnabled})
+    </update>
     <insert id="insert">
         INSERT INTO REVIEW_NOTIFICATION(USER_ID, ACTOR_ID, REVIEW_ID, TYPE)
         SELECT R.USER_ID, #{actorId}, R.REVIEW_ID, #{type} FROM REVIEW R
@@ -8,6 +26,11 @@
         JOIN USERS A ON A.USER_ID = #{actorId}
         WHERE R.REVIEW_ID = #{reviewId} AND R.USER_ID != #{actorId} AND R.DEL_YN = 'N'
         AND U.DEL_YN = 'N' AND U.BAN_YN = 'N' AND A.DEL_YN = 'N' AND A.BAN_YN = 'N'
+        AND NOT EXISTS (
+            SELECT 1 FROM USER_NOTIFICATION_SETTING S WHERE S.USER_ID = R.USER_ID
+            AND ((#{type} = 'REVIEW_LIKE' AND S.REVIEW_LIKE_ENABLED = 0)
+                OR (#{type} = 'REVIEW_BOOKMARK' AND S.REVIEW_BOOKMARK_ENABLED = 0))
+        )
     </insert>
     <select id="list" resultType="com.project.scenepickbe.notification.NotificationResponse$Item">
         SELECT * FROM (

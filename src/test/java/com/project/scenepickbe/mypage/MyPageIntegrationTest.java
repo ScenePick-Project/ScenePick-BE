@@ -230,6 +230,92 @@ class MyPageIntegrationTest {
 		mvc.perform(as(delete("/api/v1/me/track-bookmarks/track-1"),owner)).andExpect(status().isOk());
 		mvc.perform(as(get("/api/v1/me/track-bookmarks"),owner)).andExpect(jsonPath("$.result.items").isEmpty());
 	}
+	@Test void notificationSettingsDefaultToEnabledWithoutWritingExistingMembers() throws Exception {
+		mvc.perform(as(get("/api/v1/me/notifications/settings"), owner)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.result.reviewLikeEnabled").value(true))
+			.andExpect(jsonPath("$.result.reviewBookmarkEnabled").value(true));
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION_SETTING WHERE USER_ID=?", Integer.class, owner)).isZero();
+	}
+	@Test void notificationSettingsPersistOnlyForTheAuthenticatedMember() throws Exception {
+		mvc.perform(as(put("/api/v1/me/notifications/settings").param("userId", other)
+			.contentType(MediaType.APPLICATION_JSON).content("{\"reviewLikeEnabled\":false,\"reviewBookmarkEnabled\":true,\"userId\":\"" + other + "\"}"), owner))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.result.reviewLikeEnabled").value(false));
+		mvc.perform(as(get("/api/v1/me/notifications/settings"), owner))
+			.andExpect(jsonPath("$.result.reviewLikeEnabled").value(false))
+			.andExpect(jsonPath("$.result.reviewBookmarkEnabled").value(true));
+		mvc.perform(as(get("/api/v1/me/notifications/settings"), other))
+			.andExpect(jsonPath("$.result.reviewLikeEnabled").value(true));
+		mvc.perform(as(put("/api/v1/me/notifications/settings").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"reviewLikeEnabled\":true,\"reviewBookmarkEnabled\":false}"), owner)).andExpect(status().isOk());
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION_SETTING WHERE USER_ID=?", Integer.class, owner)).isEqualTo(1);
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION_SETTING WHERE USER_ID=?", Integer.class, other)).isZero();
+	}
+	@Test void notificationGenerationRespectsEveryPreferenceCombinationWithoutChangingReactions() throws Exception {
+		for (boolean likes : List.of(false, true)) for (boolean bookmarks : List.of(false, true)) {
+			mvc.perform(as(put("/api/v1/me/notifications/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"reviewLikeEnabled\":"+likes+",\"reviewBookmarkEnabled\":"+bookmarks+"}"), owner)).andExpect(status().isOk());
+			long id = review(owner, "4");
+			mvc.perform(as(post("/api/v1/reviews/{id}/like", id), other)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.result.isLiked").value(true)).andExpect(jsonPath("$.result.likeCount").value(1));
+			mvc.perform(as(put("/api/v1/me/review-bookmarks/{id}", id), other)).andExpect(status().isOk());
+			assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_NOTIFICATION WHERE REVIEW_ID=? AND TYPE='REVIEW_LIKE'", Integer.class, id)).isEqualTo(likes ? 1 : 0);
+			assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_NOTIFICATION WHERE REVIEW_ID=? AND TYPE='REVIEW_BOOKMARK'", Integer.class, id)).isEqualTo(bookmarks ? 1 : 0);
+			assertThat(db.queryForObject("SELECT COUNT(*) FROM REVIEW_BOOKMARK WHERE REVIEW_ID=?", Integer.class, id)).isEqualTo(1);
+		}
+	}
+	@Test void disablingNotificationsKeepsExistingUnreadAndReenablingDoesNotBackfill() throws Exception {
+		long id = review(owner, "4");
+		mvc.perform(as(post("/api/v1/reviews/{id}/like", id), other)).andExpect(status().isOk());
+		var service = context.getBean(com.project.scenepickbe.notification.NotificationService.class);
+		service.saveSettings(owner, new com.project.scenepickbe.notification.NotificationSettings(false, false));
+		mvc.perform(as(put("/api/v1/me/review-bookmarks/{id}", id), other)).andExpect(status().isOk());
+		mvc.perform(as(get("/api/v1/me/notifications/unread-count"), owner)).andExpect(jsonPath("$.result.count").value(1));
+		mvc.perform(as(get("/api/v1/me/notifications"), owner)).andExpect(jsonPath("$.result.items.length()").value(1));
+		service.saveSettings(owner, new com.project.scenepickbe.notification.NotificationSettings(true, true));
+		mvc.perform(as(get("/api/v1/me/notifications/unread-count"), owner)).andExpect(jsonPath("$.result.count").value(1));
+		mvc.perform(as(delete("/api/v1/me/review-bookmarks/{id}", id), other)).andExpect(status().isOk());
+		mvc.perform(as(put("/api/v1/me/review-bookmarks/{id}", id), other)).andExpect(status().isOk());
+		mvc.perform(as(get("/api/v1/me/notifications/unread-count"), owner)).andExpect(jsonPath("$.result.count").value(2));
+	}
+	@Test void actorPreferencesDoNotSuppressTheRecipientsNotifications() throws Exception {
+		context.getBean(com.project.scenepickbe.notification.NotificationService.class)
+			.saveSettings(other, new com.project.scenepickbe.notification.NotificationSettings(false, false));
+		long id = review(owner, "4");
+		mvc.perform(as(post("/api/v1/reviews/{id}/like", id), other)).andExpect(status().isOk());
+		mvc.perform(as(put("/api/v1/me/review-bookmarks/{id}", id), other)).andExpect(status().isOk());
+		mvc.perform(as(get("/api/v1/me/notifications/unread-count"), owner)).andExpect(jsonPath("$.result.count").value(2));
+	}
+	@Test void notificationSettingsRejectAnonymousInvalidAndInactiveRequests() throws Exception {
+		mvc.perform(get("/api/v1/me/notifications/settings")).andExpect(status().isUnauthorized());
+		mvc.perform(put("/api/v1/me/notifications/settings").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"reviewLikeEnabled\":false,\"reviewBookmarkEnabled\":false}")).andExpect(status().isUnauthorized());
+		for (String body : List.of("{}", "{\"reviewLikeEnabled\":true}", "{\"reviewLikeEnabled\":null,\"reviewBookmarkEnabled\":false}", "{\"reviewLikeEnabled\":false,\"reviewBookmarkEnabled\":null}")) {
+			mvc.perform(as(put("/api/v1/me/notifications/settings").contentType(MediaType.APPLICATION_JSON).content(body), owner)).andExpect(status().isBadRequest());
+		}
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION_SETTING WHERE USER_ID=?", Integer.class, owner)).isZero();
+		db.update("UPDATE USERS SET DEL_YN='Y' WHERE USER_ID=?", owner);
+		mvc.perform(as(get("/api/v1/me/notifications/settings"), owner)).andExpect(status().isUnauthorized());
+		mvc.perform(as(put("/api/v1/me/notifications/settings").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"reviewLikeEnabled\":false,\"reviewBookmarkEnabled\":false}"), owner)).andExpect(status().isUnauthorized());
+	}
+	@Test void notificationSettingsRollbackAndConcurrentFirstSavesAreAtomic() throws Exception {
+		var service = context.getBean(com.project.scenepickbe.notification.NotificationService.class);
+		var transaction = new org.springframework.transaction.support.TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+		transaction.executeWithoutResult(status -> {
+			service.saveSettings(owner, new com.project.scenepickbe.notification.NotificationSettings(false, false));
+			status.setRollbackOnly();
+		});
+		assertThat(service.settings(owner).reviewLikeEnabled()).isTrue();
+		var start = new java.util.concurrent.CountDownLatch(1);
+		try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+			var first = executor.submit(() -> { start.await(); return service.saveSettings(owner, new com.project.scenepickbe.notification.NotificationSettings(false, true)); });
+			var second = executor.submit(() -> { start.await(); return service.saveSettings(owner, new com.project.scenepickbe.notification.NotificationSettings(true, false)); });
+			start.countDown(); first.get(20, java.util.concurrent.TimeUnit.SECONDS); second.get(20, java.util.concurrent.TimeUnit.SECONDS);
+		}
+		var saved = service.settings(owner);
+		assertThat(saved.reviewLikeEnabled()).isNotEqualTo(saved.reviewBookmarkEnabled());
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION_SETTING WHERE USER_ID=?", Integer.class, owner)).isEqualTo(1);
+	}
 	@Configuration
 	@EnableWebMvc
 	@EnableTransactionManagement

@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
 
 import com.project.scenepickbe.common.apiPayload.ApiResponse;
 import com.project.scenepickbe.common.apiPayload.code.exception.GeneralException;
@@ -25,6 +28,19 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "Notifications", description = "본인 알림. 401 인증 없음, 403 비활성 계정/타인 알림, 400 커서 오류. 삭제 리뷰의 reviewId/contentId는 null.")
 public class NotificationController {
 	private final NotificationService service;
+
+	@GetMapping("/settings")
+	@Operation(summary = "본인 알림 설정 조회", description = "저장한 설정이 없으면 좋아요·북마크 알림 모두 켜짐.")
+	public ApiResponse<NotificationSettings> settings(@AuthenticationPrincipal(errorOnInvalidType = false) User user) {
+		return ApiResponse.onSuccess(service.settings(id(user)));
+	}
+
+	@PutMapping(value = "/settings", consumes = "application/json")
+	@Operation(summary = "본인 알림 설정 저장", description = "두 항목 모두 필수. 꺼진 유형의 새 알림만 중단하며 기존 알림은 보존합니다.")
+	public ApiResponse<NotificationSettings> saveSettings(@AuthenticationPrincipal(errorOnInvalidType = false) User user,
+		@RequestBody @Valid NotificationSettings settings) {
+		return ApiResponse.onSuccess(service.saveSettings(id(user), settings));
+	}
 
 	private String id(User user) {
 		if (user == null) {

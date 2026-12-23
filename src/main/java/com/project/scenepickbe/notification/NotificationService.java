@@ -19,6 +19,27 @@ public class NotificationService {
 	private final NotificationDao dao;
 	private final MyPageDao users;
 
+	public NotificationSettings settings(String userId) {
+		owner(userId);
+		var settings = dao.settings(userId);
+		if (settings == null) {
+			throw new GeneralException(ErrorStatus._FORBIDDEN);
+		}
+		return settings;
+	}
+
+	@Transactional
+	public NotificationSettings saveSettings(String userId, NotificationSettings settings) {
+		if (settings.reviewLikeEnabled() == null || settings.reviewBookmarkEnabled() == null) {
+			throw new GeneralException(ErrorStatus._BAD_REQUEST);
+		}
+		if (userId == null || dao.lockOwner(userId) == null) {
+			throw new GeneralException(ErrorStatus._FORBIDDEN);
+		}
+		dao.saveSettings(userId, settings);
+		return dao.settings(userId);
+	}
+
 	private void owner(String userId) {
 		if (userId == null) {
 			throw new GeneralException(ErrorStatus._UNAUTHORIZED);
