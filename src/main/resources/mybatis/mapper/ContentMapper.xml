@@ -10,6 +10,50 @@
         <result property="contentType" column="CONTENT_TYPE"/>
     </resultMap>
 
+    <select id="selectRanking" resultType="com.project.scenepickbe.content.dto.response.ContentResponse$RankedContent">
+        WITH member_reviews AS (
+            SELECT R.CONTENT_ID, R.USER_ID, AVG(R.RATING) AS member_rating, COUNT(*) AS review_count
+            FROM REVIEW R
+            JOIN USERS U ON U.USER_ID = R.USER_ID
+            WHERE R.DEL_YN = 'N' AND U.DEL_YN = 'N' AND U.BAN_YN = 'N'
+            GROUP BY R.CONTENT_ID, R.USER_ID
+        ), totals AS (
+            SELECT M.CONTENT_ID,
+                   AVG(M.member_rating) AS average_rating, COUNT(M.member_rating) AS rating_count,
+                   SUM(M.review_count) AS review_count, COUNT(*) AS reviewer_count,
+                   SUM(M.member_rating) AS rating_sum
+            FROM member_reviews M
+            GROUP BY M.CONTENT_ID
+            HAVING COUNT(M.member_rating) > 0
+        ), scores AS (
+            SELECT T.*, C.TITLE, C.POSTER_IMAGE_URL, C.CONTENT_TYPE,
+                   (rating_sum + #{priorWeight} * SUM(rating_sum) OVER () / SUM(rating_count) OVER ())
+                   / (rating_count + #{priorWeight}) AS ranking_score
+            FROM totals T
+            JOIN CONTENT C ON C.CONTENT_ID = T.CONTENT_ID
+            WHERE C.CONTENT_TYPE IN ('MOVIE', 'TV')
+        )
+        SELECT CONTENT_ID, TITLE, POSTER_IMAGE_URL, CONTENT_TYPE,
+               average_rating, rating_count, review_count, ranking_score
+        FROM scores
+        <if test="contentType != null">
+            WHERE CONTENT_TYPE = #{contentType}
+        </if>
+        ORDER BY ranking_score DESC, reviewer_count DESC, rating_count DESC, CONTENT_ID ASC
+        FETCH FIRST 10 ROWS ONLY
+    </select>
+
+    <select id="selectByType" resultMap="homeContentResultMap">
+        SELECT CONTENT_ID, TITLE, POSTER_IMAGE_URL, CONTENT_TYPE
+        FROM CONTENT
+        WHERE CONTENT_TYPE = #{contentType}
+        <if test="cursorId != null">
+            AND CONTENT_ID &lt; #{cursorId}
+        </if>
+        ORDER BY CONTENT_ID DESC
+        FETCH FIRST #{limit} ROWS ONLY
+    </select>
+
     <select id="selectRandomContentsForHome" resultMap="homeContentResultMap">
         SELECT C.CONTENT_ID,
                C.TITLE,

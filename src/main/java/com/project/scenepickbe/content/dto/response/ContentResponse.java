@@ -4,10 +4,24 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.project.scenepickbe.content.enums.ContentType;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(name = "ContentResponse", description = "작품 응답 DTO")
 public class ContentResponse {
+
+	@Schema(description = "별점을 남긴 회원이 있는 작품의 전체 기간 순위")
+	public record RankedContent(Long contentId, String title, String posterImageUrl, ContentType contentType,
+		@Schema(description = "회원별 평균 별점의 평균") BigDecimal averageRating,
+		@Schema(description = "별점을 남긴 회원 수") Long ratingCount,
+		@Schema(description = "별점 없는 리뷰를 포함한 리뷰 수") Long reviewCount,
+		@Schema(description = "전체 평균을 반영한 순위 점수") BigDecimal rankingScore) {
+	}
+
+	@Schema(name = "ContentSummary", description = "작품 목록 항목")
+	public record Summary(Long contentId, String title, String posterImageUrl, ContentType contentType) {
+	}
 
 	@Schema(name = "Basic", description = "작품 기본 정보")
 	public record Basic(

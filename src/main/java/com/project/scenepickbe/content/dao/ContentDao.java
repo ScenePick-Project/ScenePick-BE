@@ -16,10 +16,16 @@ import com.project.scenepickbe.content.vo.EpisodeVo;
 @Mapper
 public interface ContentDao {
 
+	List<ContentResponse.RankedContent> selectRanking(@Param("contentType") ContentType contentType,
+		@Param("priorWeight") int priorWeight);
+
 	/**
 	 * 포스터가 있는 영화/TV 작품을 중복 없이 랜덤으로 최대 10개 조회
 	 */
 	List<ContentVo> selectRandomContentsForHome();
+
+	List<ContentVo> selectByType(@Param("contentType") ContentType contentType,
+		@Param("cursorId") Long cursorId, @Param("limit") int limit);
 
 	/**
 	 * 특정 작품 기본 정보 조회
