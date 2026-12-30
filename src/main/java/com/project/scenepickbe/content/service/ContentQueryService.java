@@ -22,6 +22,11 @@ public class ContentQueryService {
 	private final ContentDao contentDao;
 	private final ContentDtoMapper contentDtoMapper;
 
+	public List<ContentResponse.RankedContent> getRanking(ContentType type) {
+		// 평가가 적은 작품에는 전체 평균 별점 5표만큼의 가중치를 부여한다.
+		return contentDao.selectRanking(type, 5);
+	}
+
 	public CursorPaging.Slice<ContentResponse.Summary, Long> browse(ContentType type, Long cursorId, Integer size) {
 		if (cursorId != null && cursorId <= 0) {
 			throw new GeneralException(ErrorStatus.CURSOR_INVALID);
