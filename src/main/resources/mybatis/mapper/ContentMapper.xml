@@ -10,6 +10,17 @@
         <result property="contentType" column="CONTENT_TYPE"/>
     </resultMap>
 
+    <select id="selectByType" resultMap="homeContentResultMap">
+        SELECT CONTENT_ID, TITLE, POSTER_IMAGE_URL, CONTENT_TYPE
+        FROM CONTENT
+        WHERE CONTENT_TYPE = #{contentType}
+        <if test="cursorId != null">
+            AND CONTENT_ID &lt; #{cursorId}
+        </if>
+        ORDER BY CONTENT_ID DESC
+        FETCH FIRST #{limit} ROWS ONLY
+    </select>
+
     <select id="selectRandomContentsForHome" resultMap="homeContentResultMap">
         SELECT C.CONTENT_ID,
                C.TITLE,

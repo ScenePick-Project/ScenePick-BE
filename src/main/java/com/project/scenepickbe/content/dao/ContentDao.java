@@ -21,6 +21,9 @@ public interface ContentDao {
 	 */
 	List<ContentVo> selectRandomContentsForHome();
 
+	List<ContentVo> selectByType(@Param("contentType") ContentType contentType,
+		@Param("cursorId") Long cursorId, @Param("limit") int limit);
+
 	/**
 	 * 특정 작품 기본 정보 조회
 	 */

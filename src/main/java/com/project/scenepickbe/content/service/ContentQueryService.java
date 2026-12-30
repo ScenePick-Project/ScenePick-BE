@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import com.project.scenepickbe.common.apiPayload.code.exception.GeneralException;
 import com.project.scenepickbe.common.apiPayload.code.status.ErrorStatus;
+import com.project.scenepickbe.common.paging.CursorPaging;
 import com.project.scenepickbe.content.dao.ContentDao;
 import com.project.scenepickbe.content.dto.response.ContentResponse;
 import com.project.scenepickbe.content.enums.ContentType;
@@ -20,6 +21,18 @@ import lombok.RequiredArgsConstructor;
 public class ContentQueryService {
 	private final ContentDao contentDao;
 	private final ContentDtoMapper contentDtoMapper;
+
+	public CursorPaging.Slice<ContentResponse.Summary, Long> browse(ContentType type, Long cursorId, Integer size) {
+		if (cursorId != null && cursorId <= 0) {
+			throw new GeneralException(ErrorStatus.CURSOR_INVALID);
+		}
+		int pageSize = CursorPaging.normalizeSize(size, 24, 48);
+		var items = contentDao.selectByType(type, cursorId, CursorPaging.resolveLimit(pageSize)).stream()
+			.map(row -> new ContentResponse.Summary(row.getContentId(), row.getTitle(), row.getPosterImageUrl(),
+				row.getContentType()))
+			.toList();
+		return CursorPaging.toSlice(items, pageSize, ContentResponse.Summary::contentId);
+	}
 
 	/**
 	 * 작품 기본 정보 조회

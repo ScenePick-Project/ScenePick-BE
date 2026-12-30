@@ -4,10 +4,16 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.project.scenepickbe.content.enums.ContentType;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(name = "ContentResponse", description = "작품 응답 DTO")
 public class ContentResponse {
+
+	@Schema(name = "ContentSummary", description = "작품 목록 항목")
+	public record Summary(Long contentId, String title, String posterImageUrl, ContentType contentType) {
+	}
 
 	@Schema(name = "Basic", description = "작품 기본 정보")
 	public record Basic(

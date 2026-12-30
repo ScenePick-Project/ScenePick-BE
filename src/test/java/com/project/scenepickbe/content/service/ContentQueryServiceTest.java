@@ -17,6 +17,7 @@ import com.project.scenepickbe.common.apiPayload.code.exception.GeneralException
 import com.project.scenepickbe.common.apiPayload.code.status.ErrorStatus;
 import com.project.scenepickbe.content.dao.ContentDao;
 import com.project.scenepickbe.content.dto.response.ContentResponse;
+import com.project.scenepickbe.content.enums.ContentType;
 import com.project.scenepickbe.content.enums.GenreType;
 import com.project.scenepickbe.content.mapper.ContentDtoMapper;
 import com.project.scenepickbe.content.vo.ContentVo;
@@ -35,6 +36,36 @@ class ContentQueryServiceTest {
 	void setup() {
 		ContentDtoMapper mapper = Mappers.getMapper(ContentDtoMapper.class);
 		contentQueryService = new ContentQueryService(contentDao, mapper);
+	}
+
+	@Test
+	void browseUsesLastDisplayedIdAndKeepsMissingPosters() {
+		ContentVo first = new ContentVo();
+		first.setContentId(9L);
+		first.setContentType(ContentType.TV);
+		ContentVo second = new ContentVo();
+		second.setContentId(5L);
+		second.setContentType(ContentType.TV);
+		when(contentDao.selectByType(ContentType.TV, null, 2)).thenReturn(List.of(first, second));
+		when(contentDao.selectByType(ContentType.TV, 9L, 2)).thenReturn(List.of(second));
+
+		var page = contentQueryService.browse(ContentType.TV, null, 1);
+		assertThat(page.items()).containsExactly(new ContentResponse.Summary(9L, null, null, ContentType.TV));
+		assertThat(page.hasNext()).isTrue();
+		assertThat(page.nextCursor()).isEqualTo(9L);
+		var last = contentQueryService.browse(ContentType.TV, page.nextCursor(), 1);
+		assertThat(last.items()).extracting(ContentResponse.Summary::contentId).containsExactly(5L);
+		assertThat(last.hasNext()).isFalse();
+		assertThat(last.nextCursor()).isNull();
+	}
+
+	@Test
+	void browseRejectsInvalidCursorAndSize() {
+		assertThatThrownBy(() -> contentQueryService.browse(ContentType.MOVIE, 0L, 24))
+			.isInstanceOf(GeneralException.class);
+		assertThatThrownBy(() -> contentQueryService.browse(ContentType.MOVIE, null, -1))
+			.isInstanceOf(GeneralException.class);
+		verifyNoInteractions(contentDao);
 	}
 
 	@Test
